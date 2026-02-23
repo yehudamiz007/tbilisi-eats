@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍷 TbilisiEats - Food Delivery</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --wine: #722F37;
+  --wine-light: #9B4449;
+  --gold: #D4A843;
+  --cream: #FFF8F0;
+  --dark: #1a1a2e;
+  --gray: #6b7280;
+  --green: #10b981;
+  --orange: #f59e0b;
+  --radius: 16px;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--cream);
+  color: var(--dark);
+  overflow-x: hidden;
+}
+
+/* Header */
+.header {
+  background: linear-gradient(135deg, var(--wine), var(--wine-light));
+  color: white;
+  padding: 16px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  box-shadow: 0 4px 20px rgba(114,47,55,0.3);
+}
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.logo { font-size: 24px; font-weight: 800; }
+.logo span { color: var(--gold); }
+.cart-btn {
+  background: var(--gold);
+  color: var(--dark);
+  border: none;
+  padding: 10px 18px;
+  border-radius: 30px;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 15px;
+  transition: transform 0.2s;
+}
+.cart-btn:hover { transform: scale(1.05); }
+.cart-count {
+  background: white;
+  color: var(--wine);
+  border-radius: 50%;
+  padding: 2px 8px;
+  margin-left: 6px;
+  font-size: 13px;
+}
+
+/* Location bar */
+.location-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,255,255,0.15);
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.location-bar svg { flex-shrink: 0; }
+
+/* Search */
+.search-wrap {
+  padding: 16px 20px;
+  position: sticky;
+  top: 90px;
+  z-index: 999;
+  background: var(--cream);
+}
+.search-input {
+  width: 100%;
+  padding: 14px 20px 14px 48px;
+  border: 2px solid #e5e7eb;
+  border-radius: 14px;
+  font-size: 15px;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='%239ca3af' viewBox='0 0 24 24'%3E%3Cpath d='M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' stroke='%239ca3af' stroke-width='2' fill='none'/%3E%3C/svg%3E") 16px center no-repeat;
+  transition: border-color 0.2s;
+  outline: none;
+}
+.search-input:focus { border-color: var(--wine); }
+
+/* Categories */
+.categories {
+  display: flex;
+  gap: 12px;
+  padding: 0 20px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.categories::-webkit-scrollbar { display: none; }
+.cat-btn {
+  flex-shrink: 0;
+  padding: 10px 20px;
+  border: 2px solid #e5e7eb;
+  background: white;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.cat-btn.active, .cat-btn:hover {
+  background: var(--wine);
+  color: white;
+  border-color: var(--wine);
+}
+
+/* Map */
+.map-section {
+  padding: 0 20px 20px;
+}
+.map-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--wine);
+  font-size: 15px;
+}
+#map {
+  width: 100%;
+  height: 350px;
+  border-radius: var(--radius);
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  transition: height 0.3s;
+}
+#map.collapsed { height: 0; overflow: hidden; margin: 0; }
+
+/* Restaurant cards */
+.section-title {
+  font-size: 20px;
+  font-weight: 800;
+  padding: 8px 20px 16px;
+}
+.restaurants {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  padding: 0 20px 20px;
+}
+.rest-card {
+  background: white;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.rest-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+}
+.rest-img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  background: #ddd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 60px;
+  position: relative;
+}
+.rest-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: var(--wine);
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.rest-info { padding: 16px; }
+.rest-name { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.rest-cuisine { color: var(--gray); font-size: 13px; margin-bottom: 8px; }
+.rest-meta {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--gray);
+  align-items: center;
+}
+.rest-meta .rating { color: var(--orange); font-weight: 700; }
+.rest-meta .delivery { color: var(--green); font-weight: 600; }
+
+/* Menu Panel (overlay) */
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 2000;
+  display: none;
+  justify-content: center;
+  align-items: flex-end;
+}
+.menu-overlay.open { display: flex; }
+.menu-panel {
+  background: white;
+  width: 100%;
+  max-width: 600px;
+  max-height: 85vh;
+  border-radius: 24px 24px 0 0;
+  overflow-y: auto;
+  animation: slideUp 0.3s ease;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.menu-header {
+  padding: 20px;
+  border-bottom: 1px solid #eee;
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 1;
+}
+.menu-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.menu-close {
+  background: #f3f4f6;
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 20px;
+  cursor: pointer;
+}
+.menu-items { padding: 16px 20px; }
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+.menu-item-info h4 { font-size: 15px; font-weight: 600; }
+.menu-item-info p { font-size: 13px; color: var(--gray); margin-top: 2px; }
+.menu-item-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.menu-price { font-weight: 700; color: var(--wine); white-space: nowrap; }
+.add-btn {
+  background: var(--wine);
+  color: white;
+  border: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 20px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.add-btn:hover { background: var(--wine-light); }
+
+/* Cart Panel */
+.cart-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 3000;
+  display: none;
+  justify-content: flex-end;
+}
+.cart-overlay.open { display: flex; }
+.cart-panel {
+  background: white;
+  width: 100%;
+  max-width: 420px;
+  height: 100%;
+  animation: slideLeft 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+@keyframes slideLeft {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.cart-header {
+  padding: 20px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cart-header h2 { font-size: 20px; font-weight: 800; }
+.cart-items { flex: 1; overflow-y: auto; padding: 16px 20px; }
+.cart-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+.cart-item-name { font-weight: 600; font-size: 14px; }
+.cart-item-rest { font-size: 12px; color: var(--gray); }
+.cart-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.qty-btn {
+  background: #f3f4f6;
+  border: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.cart-footer {
+  padding: 20px;
+  border-top: 1px solid #eee;
+}
+.cart-total {
+  display: flex;
+  justify-content: space-between;
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.cart-delivery-fee {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--gray);
+  margin-bottom: 16px;
+}
+.checkout-btn {
+  width: 100%;
+  padding: 16px;
+  background: var(--wine);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.checkout-btn:hover { background: var(--wine-light); }
+.empty-cart {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--gray);
+}
+.empty-cart .icon { font-size: 60px; margin-bottom: 12px; }
+
+/* Order confirmation */
+.order-success {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: white;
+  z-index: 5000;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px;
+}
+.order-success.show { display: flex; }
+.order-success .check { font-size: 80px; margin-bottom: 20px; }
+.order-success h2 { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+.order-success p { color: var(--gray); font-size: 16px; margin-bottom: 30px; }
+.order-success .back-btn {
+  padding: 14px 40px;
+  background: var(--wine);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: var(--dark);
+  color: white;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  z-index: 9999;
+  transition: transform 0.3s ease;
+  white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 640px) {
+  .restaurants { grid-template-columns: 1fr; }
+  .logo { font-size: 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-top">
+    <div class="logo">🍷 Tbilisi<span>Eats</span></div>
+    <button class="cart-btn" onclick="openCart()">
+      🛒 Cart <span class="cart-count" id="cartCount">0</span>
+    </button>
+  </div>
+  <div class="location-bar">
+    <svg width="16" height="16" fill="white" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6.999 2.5 2.5 0 0112 11.5z"/></svg>
+    📍 Delivering to: <strong>Tbilisi, Georgia</strong>
+  </div>
+</div>
+
+<!-- Search -->
+<div class="search-wrap">
+  <input class="search-input" id="searchInput" type="text" placeholder="Search restaurants or dishes..." oninput="filterRestaurants()">
+</div>
+
+<!-- Categories -->
+<div class="categories" id="categories"></div>
+
+<!-- Map -->
+<div class="map-section">
+  <div class="map-toggle" onclick="toggleMap()">
+    🗺️ <span id="mapToggleText">Hide Map</span>
+  </div>
+  <div id="map"></div>
+</div>
+
+<!-- Restaurants -->
+<div class="section-title">🔥 Restaurants in Tbilisi</div>
+<div class="restaurants" id="restaurantGrid"></div>
+
+<!-- Menu Overlay -->
+<div class="menu-overlay" id="menuOverlay" onclick="closeMenu(event)">
+  <div class="menu-panel" onclick="event.stopPropagation()">
+    <div class="menu-header">
+      <div class="menu-header-top">
+        <div>
+          <h2 id="menuRestName"></h2>
+          <p id="menuRestCuisine" style="color:var(--gray);font-size:14px;margin-top:4px;"></p>
+        </div>
+        <button class="menu-close" onclick="closeMenuDirect()">✕</button>
+      </div>
+    </div>
+    <div class="menu-items" id="menuItems"></div>
+  </div>
+</div>
+
+<!-- Cart Overlay -->
+<div class="cart-overlay" id="cartOverlay" onclick="closeCart(event)">
+  <div class="cart-panel" onclick="event.stopPropagation()">
+    <div class="cart-header">
+      <h2>🛒 Your Order</h2>
+      <button class="menu-close" onclick="closeCartDirect()">✕</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="cart-footer" id="cartFooter"></div>
+  </div>
+</div>
+
+<!-- Order Success -->
+<div class="order-success" id="orderSuccess">
+  <div class="check">✅</div>
+  <h2>Order Placed!</h2>
+  <p>Your delicious Georgian food is on its way!<br>Estimated delivery: 25-40 min 🚴</p>
+  <button class="back-btn" onclick="closeSuccess()">Back to Restaurants</button>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const restaurants = [
+  {
+    id: 1, name: "Bazari", cuisine: "Georgian Market Food", category: "Georgian",
+    rating: 4.8, deliveryTime: "20-30", deliveryFee: 3,
+    lat: 41.6934, lng: 44.8015, badge: "⭐ Popular",
+    emoji: "🏪",
+    menu: [
+      { name: "Khinkali (10 pcs)", desc: "Traditional meat dumplings", price: 12 },
+      { name: "Khachapuri Imeruli", desc: "Cheese-filled bread, Imeretian style", price: 10 },
+      { name: "Lobiani", desc: "Bean-filled bread", price: 8 },
+      { name: "Pkhali Platter", desc: "Spinach, beet & walnut spreads", price: 9 },
+      { name: "Churchkhela", desc: "Grape & walnut candy", price: 5 },
+      { name: "Fresh Lemonade", desc: "Tarkhuna or classic", price: 4 },
+      { name: "Adjarian Khachapuri", desc: "Boat-shaped with egg & butter", price: 14 },
+      { name: "Jonjoli Salad", desc: "Pickled sprouts with onions", price: 6 }
+    ]
+  },
+  {
+    id: 2, name: "Shavi Lomi", cuisine: "Modern Georgian", category: "Georgian",
+    rating: 4.7, deliveryTime: "25-35", deliveryFee: 4,
+    lat: 41.6972, lng: 44.8006, badge: "🌟 Top Rated",
+    emoji: "🦁",
+    menu: [
+      { name: "Shkmeruli", desc: "Chicken in creamy garlic sauce", price: 16 },
+      { name: "Nigvziani Badrijani", desc: "Eggplant rolls with walnut paste", price: 9 },
+      { name: "Chakapuli", desc: "Lamb stew with tarragon & plums", price: 18 },
+      { name: "Lobio in Clay Pot", desc: "Spiced bean stew", price: 10 },
+      { name: "Mtsvadi", desc: "Georgian grilled pork skewers", price: 15 },
+      { name: "Tarkhun Lemonade", desc: "Tarragon soda, classic Georgian", price: 4 }
+    ]
+  },
+  {
+    id: 3, name: "Cafe Littera", cuisine: "Fine Georgian Dining", category: "Fine Dining",
+    rating: 4.9, deliveryTime: "30-45", deliveryFee: 5,
+    lat: 41.6941, lng: 44.8024, badge: "👑 Premium",
+    emoji: "📚",
+    menu: [
+      { name: "Tasting Menu (5 courses)", desc: "Chef's seasonal selection", price: 55 },
+      { name: "Duck with Tkemali", desc: "Roasted duck, plum sauce", price: 28 },
+      { name: "Sturgeon Kebab", desc: "Grilled sturgeon with herbs", price: 32 },
+      { name: "Dessert Churchkhela", desc: "Deconstructed modern take", price: 14 },
+      { name: "Georgian Wine Pairing", desc: "3 qvevri wines", price: 25 }
+    ]
+  },
+  {
+    id: 4, name: "Machakhela", cuisine: "Traditional Georgian", category: "Georgian",
+    rating: 4.5, deliveryTime: "20-30", deliveryFee: 2,
+    lat: 41.6935, lng: 44.8069, badge: "💰 Value",
+    emoji: "🍖",
+    menu: [
+      { name: "Khinkali Kalakuri (10)", desc: "City-style meat dumplings", price: 10 },
+      { name: "Ostri", desc: "Spicy beef stew", price: 12 },
+      { name: "Kubdari", desc: "Svaneti meat pie", price: 11 },
+      { name: "Kharcho", desc: "Beef & walnut soup", price: 9 },
+      { name: "Mchadi & Cheese", desc: "Cornbread with suluguni", price: 7 },
+      { name: "Kompot", desc: "Traditional fruit compote", price: 3 }
+    ]
+  },
+  {
+    id: 5, name: "Sakhli #11", cuisine: "Home-Style Georgian", category: "Georgian",
+    rating: 4.6, deliveryTime: "25-35", deliveryFee: 3,
+    lat: 41.6950, lng: 44.8085, badge: "",
+    emoji: "🏠",
+    menu: [
+      { name: "Chicken Tabaka", desc: "Fried pressed chicken with garlic", price: 14 },
+      { name: "Elarji", desc: "Cheesy cornmeal with suluguni", price: 10 },
+      { name: "Satsivi", desc: "Chicken in walnut sauce", price: 13 },
+      { name: "Puri Bread", desc: "Fresh from the tone", price: 3 },
+      { name: "Tkemali Platter", desc: "Assorted plum sauces", price: 5 },
+      { name: "Tarhun", desc: "Tarragon lemonade", price: 4 }
+    ]
+  },
+  {
+    id: 6, name: "Bread House", cuisine: "Bakery & Georgian", category: "Bakery",
+    rating: 4.4, deliveryTime: "15-25", deliveryFee: 2,
+    lat: 41.6963, lng: 44.8012, badge: "🚀 Fast",
+    emoji: "🍞",
+    menu: [
+      { name: "Shotis Puri", desc: "Traditional Georgian bread", price: 3 },
+      { name: "Lobiani", desc: "Bean-stuffed bread", price: 7 },
+      { name: "Achma", desc: "Layered cheese pastry", price: 9 },
+      { name: "Pelamushi", desc: "Grape juice pudding", price: 5 },
+      { name: "Gozinaki", desc: "Honey walnut candy", price: 6 },
+      { name: "Nazuki", desc: "Sweet spiced bread", price: 5 }
+    ]
+  },
+  {
+    id: 7, name: "Samikitno", cuisine: "Budget Georgian", category: "Georgian",
+    rating: 4.3, deliveryTime: "15-25", deliveryFee: 1.5,
+    lat: 41.6980, lng: 44.7930, badge: "💰 Cheapest",
+    emoji: "🥟",
+    menu: [
+      { name: "Khinkali (5 pcs)", desc: "Classic meat filling", price: 5 },
+      { name: "Imeruli Khachapuri", desc: "Round cheese bread", price: 7 },
+      { name: "Bean Soup", desc: "Traditional lobio soup", price: 5 },
+      { name: "Mtsvadi (pork)", desc: "Grilled pork skewer", price: 8 },
+      { name: "Cabbage Salad", desc: "Fresh with walnut", price: 4 },
+      { name: "Lemonade", desc: "Georgian-style", price: 3 }
+    ]
+  },
+  {
+    id: 8, name: "Tabla", cuisine: "Indian-Georgian Fusion", category: "International",
+    rating: 4.6, deliveryTime: "30-40", deliveryFee: 4,
+    lat: 41.6920, lng: 44.8010, badge: "🌶️ Spicy",
+    emoji: "🍛",
+    menu: [
+      { name: "Butter Chicken", desc: "Creamy tomato curry", price: 16 },
+      { name: "Khinkali Tikka", desc: "Fusion dumplings with masala", price: 14 },
+      { name: "Naan Basket", desc: "Garlic, butter, cheese", price: 8 },
+      { name: "Biryani", desc: "Fragrant rice with lamb", price: 18 },
+      { name: "Mango Lassi", desc: "Sweet yogurt drink", price: 5 },
+      { name: "Chai", desc: "Masala tea", price: 4 }
+    ]
+  },
+  {
+    id: 9, name: "Keto & Co", cuisine: "Burgers & Grill", category: "Burgers",
+    rating: 4.4, deliveryTime: "20-30", deliveryFee: 3,
+    lat: 41.7055, lng: 44.7930, badge: "🍔 Best Burgers",
+    emoji: "🍔",
+    menu: [
+      { name: "Classic Beef Burger", desc: "Angus patty, special sauce", price: 14 },
+      { name: "Georgian Burger", desc: "With suluguni & tkemali", price: 16 },
+      { name: "Loaded Fries", desc: "Cheese, bacon, jalapeno", price: 9 },
+      { name: "Chicken Wings (8)", desc: "BBQ or Buffalo", price: 12 },
+      { name: "Milkshake", desc: "Vanilla, chocolate, or berry", price: 7 }
+    ]
+  },
+  {
+    id: 10, name: "Entrée", cuisine: "European & Wine", category: "Fine Dining",
+    rating: 4.7, deliveryTime: "30-40", deliveryFee: 5,
+    lat: 41.6946, lng: 44.7995, badge: "🍷 Wine Bar",
+    emoji: "🍷",
+    menu: [
+      { name: "Beef Carpaccio", desc: "Truffle oil & parmesan", price: 18 },
+      { name: "Risotto", desc: "Wild mushroom & Georgian cheese", price: 20 },
+      { name: "Grilled Salmon", desc: "With herb butter", price: 24 },
+      { name: "Tiramisu", desc: "Classic Italian", price: 12 },
+      { name: "Qvevri Wine Glass", desc: "Amber wine, natural", price: 10 }
+    ]
+  },
+  {
+    id: 11, name: "Pasanauri", cuisine: "Traditional Georgian Chain", category: "Georgian",
+    rating: 4.3, deliveryTime: "20-30", deliveryFee: 2,
+    lat: 41.7010, lng: 44.7935, badge: "",
+    emoji: "🏔️",
+    menu: [
+      { name: "Khinkali Assorted (10)", desc: "Meat, cheese, mushroom mix", price: 11 },
+      { name: "Megrelian Khachapuri", desc: "Extra cheese on top", price: 12 },
+      { name: "Ojakhuri", desc: "Fried pork with potatoes", price: 14 },
+      { name: "Mushroom Ketsi", desc: "Baked with suluguni", price: 10 },
+      { name: "Badagi", desc: "Fruit vodka shot", price: 4 }
+    ]
+  },
+  {
+    id: 12, name: "Lolita", cuisine: "Cafe & Brunch", category: "Cafe",
+    rating: 4.5, deliveryTime: "20-30", deliveryFee: 3,
+    lat: 41.6965, lng: 44.8045, badge: "☕ Best Coffee",
+    emoji: "☕",
+    menu: [
+      { name: "Avocado Toast", desc: "Sourdough, poached egg", price: 12 },
+      { name: "Shakshuka", desc: "Baked eggs in tomato", price: 11 },
+      { name: "Pancake Stack", desc: "Berries & maple syrup", price: 10 },
+      { name: "Flat White", desc: "Double shot", price: 5 },
+      { name: "Fresh Orange Juice", desc: "Squeezed to order", price: 6 },
+      { name: "Georgian Breakfast", desc: "Eggs, cheese, bread, herbs", price: 14 }
+    ]
+  }
+];
+
+const categories = ["All", "Georgian", "Fine Dining", "Bakery", "International", "Burgers", "Cafe"];
+let activeCategory = "All";
+let cart = [];
+let map, markers = [];
+
+// Init
+function init() {
+  renderCategories();
+  renderRestaurants(restaurants);
+  initMap();
+}
+
+function renderCategories() {
+  const el = document.getElementById('categories');
+  el.innerHTML = categories.map(c =>
+    `<button class="cat-btn ${c === activeCategory ? 'active' : ''}" onclick="setCategory('${c}')">${c}</button>`
+  ).join('');
+}
+
+function setCategory(cat) {
+  activeCategory = cat;
+  renderCategories();
+  filterRestaurants();
+}
+
+function filterRestaurants() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  let filtered = restaurants;
+  if (activeCategory !== 'All') {
+    filtered = filtered.filter(r => r.category === activeCategory);
+  }
+  if (q) {
+    filtered = filtered.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      r.cuisine.toLowerCase().includes(q) ||
+      r.menu.some(m => m.name.toLowerCase().includes(q))
+    );
+  }
+  renderRestaurants(filtered);
+  updateMarkers(filtered);
+}
+
+function renderRestaurants(list) {
+  document.getElementById('restaurantGrid').innerHTML = list.map(r => `
+    <div class="rest-card" onclick="openMenu(${r.id})">
+      <div class="rest-img">
+        ${r.badge ? `<span class="rest-badge">${r.badge}</span>` : ''}
+        ${r.emoji}
+      </div>
+      <div class="rest-info">
+        <div class="rest-name">${r.name}</div>
+        <div class="rest-cuisine">${r.cuisine}</div>
+        <div class="rest-meta">
+          <span class="rating">⭐ ${r.rating}</span>
+          <span>🕐 ${r.deliveryTime} min</span>
+          <span class="delivery">🚴 ${r.deliveryFee} GEL</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// Map
+function initMap() {
+  map = L.map('map').setView([41.6960, 44.8015], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+  updateMarkers(restaurants);
+}
+
+function updateMarkers(list) {
+  markers.forEach(m => map.removeLayer(m));
+  markers = [];
+  list.forEach(r => {
+    const m = L.marker([r.lat, r.lng]).addTo(map)
+      .bindPopup(`<strong>${r.emoji} ${r.name}</strong><br>${r.cuisine}<br>⭐ ${r.rating} | 🕐 ${r.deliveryTime} min`);
+    m.on('click', () => openMenu(r.id));
+    markers.push(m);
+  });
+  if (list.length > 0) {
+    const group = new L.featureGroup(markers);
+    map.fitBounds(group.getBounds().pad(0.1));
+  }
+}
+
+function toggleMap() {
+  const el = document.getElementById('map');
+  const txt = document.getElementById('mapToggleText');
+  el.classList.toggle('collapsed');
+  txt.textContent = el.classList.contains('collapsed') ? 'Show Map' : 'Hide Map';
+  if (!el.classList.contains('collapsed')) {
+    setTimeout(() => map.invalidateSize(), 300);
+  }
+}
+
+// Menu
+function openMenu(id) {
+  const r = restaurants.find(x => x.id === id);
+  document.getElementById('menuRestName').textContent = `${r.emoji} ${r.name}`;
+  document.getElementById('menuRestCuisine').textContent = r.cuisine;
+  document.getElementById('menuItems').innerHTML = r.menu.map(item => `
+    <div class="menu-item">
+      <div class="menu-item-info">
+        <h4>${item.name}</h4>
+        <p>${item.desc}</p>
+      </div>
+      <div class="menu-item-right">
+        <span class="menu-price">${item.price} GEL</span>
+        <button class="add-btn" onclick="addToCart(${id}, '${item.name.replace(/'/g,"\\'")}', ${item.price})">+</button>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('menuOverlay').classList.add('open');
+}
+
+function closeMenu(e) {
+  if (e.target === document.getElementById('menuOverlay'))
+    document.getElementById('menuOverlay').classList.remove('open');
+}
+function closeMenuDirect() {
+  document.getElementById('menuOverlay').classList.remove('open');
+}
+
+// Cart
+function addToCart(restId, itemName, price) {
+  const r = restaurants.find(x => x.id === restId);
+  const existing = cart.find(c => c.restId === restId && c.name === itemName);
+  if (existing) {
+    existing.qty++;
+  } else {
+    cart.push({ restId, name: itemName, price, qty: 1, restName: r.name });
+  }
+  updateCartUI();
+  showToast(`✅ ${itemName} added!`);
+}
+
+function removeFromCart(index) {
+  cart[index].qty--;
+  if (cart[index].qty <= 0) cart.splice(index, 1);
+  updateCartUI();
+  renderCart();
+}
+function addMore(index) {
+  cart[index].qty++;
+  updateCartUI();
+  renderCart();
+}
+
+function updateCartUI() {
+  const count = cart.reduce((a, c) => a + c.qty, 0);
+  document.getElementById('cartCount').textContent = count;
+}
+
+function openCart() {
+  renderCart();
+  document.getElementById('cartOverlay').classList.add('open');
+}
+function closeCart(e) {
+  if (e.target === document.getElementById('cartOverlay'))
+    document.getElementById('cartOverlay').classList.remove('open');
+}
+function closeCartDirect() {
+  document.getElementById('cartOverlay').classList.remove('open');
+}
+
+function renderCart() {
+  const items = document.getElementById('cartItems');
+  const footer = document.getElementById('cartFooter');
+  if (cart.length === 0) {
+    items.innerHTML = `<div class="empty-cart"><div class="icon">🛒</div><p>Your cart is empty<br>Add some delicious Georgian food!</p></div>`;
+    footer.innerHTML = '';
+    return;
+  }
+  items.innerHTML = cart.map((c, i) => `
+    <div class="cart-item">
+      <div>
+        <div class="cart-item-name">${c.name}</div>
+        <div class="cart-item-rest">${c.restName}</div>
+      </div>
+      <div class="cart-item-controls">
+        <button class="qty-btn" onclick="removeFromCart(${i})">-</button>
+        <span>${c.qty}</span>
+        <button class="qty-btn" onclick="addMore(${i})">+</button>
+        <span style="font-weight:700;min-width:55px;text-align:right">${c.price * c.qty} GEL</span>
+      </div>
+    </div>
+  `).join('');
+
+  const subtotal = cart.reduce((a, c) => a + c.price * c.qty, 0);
+  const restIds = [...new Set(cart.map(c => c.restId))];
+  const deliveryFee = restIds.reduce((a, id) => a + restaurants.find(r => r.id === id).deliveryFee, 0);
+
+  footer.innerHTML = `
+    <div class="cart-delivery-fee"><span>Delivery Fee</span><span>${deliveryFee} GEL</span></div>
+    <div class="cart-total"><span>Total</span><span>${subtotal + deliveryFee} GEL</span></div>
+    <button class="checkout-btn" onclick="placeOrder()">🚴 Place Order - ${subtotal + deliveryFee} GEL</button>
+  `;
+}
+
+function placeOrder() {
+  closeCartDirect();
+  cart = [];
+  updateCartUI();
+  document.getElementById('orderSuccess').classList.add('show');
+}
+function closeSuccess() {
+  document.getElementById('orderSuccess').classList.remove('show');
+}
+
+function showToast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+init();
+</script>
+</body>
+</html>
